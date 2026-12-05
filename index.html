@@ -1,0 +1,188 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Kartu Bicara & Roulette Hukuman</title>
+  <meta name="description" content="Game kartu bicara 2 menit dengan roulette hukuman untuk mempererat hubungan pengabdi dan pengasuh." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="css/style.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <span class="logo">🎙️</span>
+      <div>
+        <h1>Kartu Bicara</h1>
+        <small>Bicara 2 menit · Gagal? Putar roulette hukuman!</small>
+      </div>
+    </div>
+    <div class="top-actions">
+      <button id="btnSound" class="ghost" title="Suara">🔊</button>
+      <button id="btnRules" class="ghost">Aturan</button>
+      <button id="btnReset" class="ghost hidden">Selesai / Ulang</button>
+    </div>
+  </header>
+
+  <!-- ================= SETUP ================= -->
+  <main id="setup" class="screen">
+    <section class="panel">
+      <h2>1. Daftar Pemain</h2>
+      <p class="muted">Urutan daftar = urutan giliran (searah jarum jam). Tandai ⭐ untuk pengasuh.</p>
+      <form id="formPlayer" class="row">
+        <input id="inputPlayer" type="text" placeholder="Nama pemain…" maxlength="30" autocomplete="off" />
+        <label class="chk"><input id="inputPengasuh" type="checkbox" /> ⭐ Pengasuh</label>
+        <button type="submit" class="primary">Tambah</button>
+      </form>
+      <ul id="playerList" class="player-list"></ul>
+      <p id="playerHint" class="muted small">Minimal 2 pemain. Ideal 5–8 orang per kelompok.</p>
+    </section>
+
+    <section class="panel">
+      <h2>2. Pengaturan</h2>
+      <div class="grid2">
+        <label>Durasi bicara
+          <select id="setDuration">
+            <option value="60">1 menit</option>
+            <option value="90">1,5 menit</option>
+            <option value="120" selected>2 menit</option>
+            <option value="180">3 menit</option>
+          </select>
+        </label>
+        <label>Waktu berpikir
+          <select id="setPrep">
+            <option value="0">Tanpa jeda</option>
+            <option value="10" selected>10 detik</option>
+            <option value="20">20 detik</option>
+          </select>
+        </label>
+        <label>Kartu Pass per pemain
+          <select id="setPass">
+            <option value="0">0</option>
+            <option value="1" selected>1</option>
+            <option value="2">2</option>
+          </select>
+        </label>
+        <label>Kartu 🔴 Merah mulai putaran
+          <select id="setRedRound">
+            <option value="1">1 (langsung)</option>
+            <option value="2">2</option>
+            <option value="3" selected>3</option>
+            <option value="99">Tidak dipakai</option>
+          </select>
+        </label>
+      </div>
+
+      <h3>Kategori topik yang dipakai</h3>
+      <div id="catToggles" class="chips"></div>
+
+      <h3>Opsi lain</h3>
+      <label class="chk block"><input id="setMixed" type="checkbox" /> Putra & putri bermain bersama <span class="muted">(kartu soal pendamping hidup & pijat pundak dikeluarkan)</span></label>
+      <label class="chk block"><input id="setPengasuhPenalty" type="checkbox" checked /> Pengasuh memakai daftar hukuman khusus</label>
+      <label class="chk block"><input id="setMercy" type="checkbox" checked /> Keringanan: kalah 2× berturut-turut → roulette 💛 Hukuman Hangat</label>
+    </section>
+
+    <div class="center">
+      <button id="btnStart" class="primary big" disabled>Mulai Permainan ▶</button>
+      <button id="btnResume" class="ghost hidden">Lanjutkan permainan sebelumnya</button>
+    </div>
+  </main>
+
+  <!-- ================= GAME ================= -->
+  <main id="game" class="screen hidden">
+    <div class="layout">
+      <section class="stage">
+        <div class="turn-info">
+          <span id="roundLabel" class="pill">Putaran 1</span>
+          <span id="deckLabel" class="pill muted-pill">Sisa kartu: 0</span>
+        </div>
+        <h2 class="now">Giliran: <span id="currentName">—</span></h2>
+
+        <!-- Kartu -->
+        <div id="cardWrap" class="card-wrap">
+          <div id="card" class="card">
+            <div class="card-face card-back">
+              <div class="back-pattern">🎙️<br /><span>KARTU BICARA</span></div>
+            </div>
+            <div class="card-face card-front">
+              <div id="cardCat" class="card-cat"></div>
+              <div id="cardText" class="card-text"></div>
+              <div id="cardNo" class="card-no"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Timer -->
+        <div id="timerBox" class="timer-box hidden">
+          <svg viewBox="0 0 120 120" class="ring">
+            <circle cx="60" cy="60" r="52" class="ring-bg" />
+            <circle id="ringFg" cx="60" cy="60" r="52" class="ring-fg" />
+          </svg>
+          <div class="timer-center">
+            <div id="timerPhase" class="timer-phase">Berpikir</div>
+            <div id="timerText" class="timer-text">0:10</div>
+          </div>
+        </div>
+
+        <!-- Voting -->
+        <div id="voteBox" class="vote-box hidden">
+          <h3>Penilaian kelompok</h3>
+          <p class="muted small">Gagal jika: diam &gt; 5 detik, selesai sebelum waktunya, keluar topik, atau asal-asalan. Ketuk tiap pemain untuk memilih.</p>
+          <ul id="voteList" class="vote-list"></ul>
+          <div id="voteSummary" class="vote-summary"></div>
+        </div>
+
+        <!-- Roulette -->
+        <div id="rouletteBox" class="roulette-box hidden">
+          <h3 id="rouletteTitle">Roulette Hukuman</h3>
+          <div class="wheel-wrap">
+            <div class="pointer">▼</div>
+            <canvas id="wheel" width="520" height="520"></canvas>
+          </div>
+          <div id="penaltyResult" class="penalty-result hidden"></div>
+        </div>
+
+        <!-- Aksi -->
+        <div id="actions" class="actions"></div>
+      </section>
+
+      <aside class="side">
+        <h3>Pemain</h3>
+        <ul id="scoreList" class="score-list"></ul>
+        <h3>Riwayat</h3>
+        <ol id="historyList" class="history"></ol>
+      </aside>
+    </div>
+  </main>
+
+  <!-- ================= ATURAN ================= -->
+  <dialog id="rulesDialog">
+    <h2>Aturan Main</h2>
+    <ol>
+      <li>Pemain giliran mengambil 1 kartu topik.</li>
+      <li>Ada waktu berpikir singkat, lalu <b>bicara selama 2 menit</b> sesuai topik.</li>
+      <li>Kelompok menilai dengan <b>suara mayoritas</b>. Dianggap gagal jika:
+        <ul>
+          <li>diam lebih dari 5 detik,</li>
+          <li>berhenti sebelum waktu habis,</li>
+          <li>keluar dari topik, atau</li>
+          <li>dinilai asal-asalan oleh mayoritas.</li>
+        </ul>
+      </li>
+      <li>Jika gagal, pemain <b>memutar roulette hukuman</b>. Semua hukuman dilakukan di tempat.</li>
+      <li>Setiap pemain punya <b>Kartu Pass</b> untuk melewati topik tanpa hukuman. Gunakan terutama untuk kartu 🔴 merah.</li>
+    </ol>
+    <h3>Adab bermain</h3>
+    <ul>
+      <li>Yang dinilai kelancaran dan kesungguhan, <b>bukan isi cerita</b>.</li>
+      <li>Tidak boleh mengejek cerita orang lain.</li>
+      <li>Cerita pribadi dalam majelis tidak dibawa keluar.</li>
+    </ul>
+    <div class="center"><button class="primary" onclick="this.closest('dialog').close()">Mengerti</button></div>
+  </dialog>
+
+  <script src="js/data.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
